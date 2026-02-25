@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EVA-15: 極限予測</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #000; color: #fff; padding: 15px; }
+        .container { max-width: 450px; margin: auto; background: linear-gradient(180deg, #1a0033 0%, #000 100%); padding: 25px; border-radius: 20px; border: 3px solid #ff0000; box-shadow: 0 0 40px rgba(255, 0, 0, 0.6); }
+        h1 { font-size: 1.5rem; text-align: center; color: #ff0000; margin-bottom: 25px; text-shadow: 0 0 15px #ff0000; font-weight: 900; letter-spacing: 1px; }
+        .section { background: rgba(255, 255, 255, 0.07); padding: 18px; border-radius: 12px; margin-bottom: 15px; border: 1px solid #333; }
+        label { display: block; font-size: 0.85rem; color: #ff0000; margin-bottom: 6px; font-weight: bold; }
+        input { width: 100%; padding: 14px; background: #000; border: 1px solid #ff0000; border-radius: 8px; color: #fff; box-sizing: border-box; font-size: 1.2rem; text-align: center; font-family: 'Courier New', monospace; font-weight: bold; }
+        
+        .history-grid { display: grid; grid-template-columns: 1fr 1fr 40px; gap: 8px; margin-bottom: 10px; }
+        .btn-add { background: transparent; color: #ff0000; border: 1px solid #ff0000; padding: 8px; border-radius: 8px; cursor: pointer; width: 100%; margin-bottom: 15px; font-weight: bold; font-size: 0.8rem; }
+        .btn-remove { background: #444; border: none; border-radius: 5px; color: white; cursor: pointer; }
+        
+        .calc-btn { width: 100%; padding: 22px; background: #ff0000; color: #fff; border: none; border-radius: 50px; cursor: pointer; font-size: 1.6rem; font-weight: bold; text-shadow: 0 2px 4px rgba(0,0,0,0.7); box-shadow: 0 5px 15px rgba(255, 0, 0, 0.4); }
+        
+        #result { margin-top: 30px; display: none; text-align: center; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+        
+        .main-res { background: rgba(255, 0, 0, 0.25); padding: 30px; border-radius: 20px; border: 2px solid #ff0000; box-shadow: inset 0 0 20px rgba(255, 0, 0, 0.5); }
+        .label-text { font-size: 1.1rem; color: #ff0000; font-weight: bold; letter-spacing: 3px; }
+        .prediction-val { font-size: 3.5rem; color: #fff; font-weight: bold; display: block; margin: 10px 0; text-shadow: 0 0 25px #ff0000; }
+        .range-desc { font-size: 0.8rem; color: #aaa; margin-top: 10px; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>EVA-15: ULTRA ANALYZER</h1>
+    
+    <div class="section">
+        <label>総回転数（データランプ）</label>
+        <input type="number" id="totalSpin" value="2000">
+        <label style="margin-top:10px;">現在の回転数</label>
+        <input type="number" id="currentDisp" value="450">
+    </div>
+
+    <div class="section">
+        <label>初当たり履歴（回転数 / 連数）</label>
+        <div id="historyContainer">
+            <div class="history-grid">
+                <input type="number" class="h-spin" value="320">
+                <input type="number" class="h-ren" value="5">
+                <button class="btn-remove" onclick="this.parentElement.remove()">×</button>
+            </div>
+        </div>
+        <button class="btn-add" onclick="addHistoryRow()">+ 履歴追加</button>
+    </div>
+
+    <button class="calc-btn" onclick="execute()">分析・予測</button>
+
+    <div id="result">
+        <div class="main-res">
+            <span class="label-text">次回初当たり 濃厚範囲</span>
+            <span id="outRange" class="prediction-val">---</span>
+            <span class="range-desc">※収束理論に基づき算出された100Gレンジ</span>
+        </div>
+    </div>
+</div>
+
+<script>
+function addHistoryRow() {
+    const container = document.getElementById('historyContainer');
+    const div = document.createElement('div');
+    div.className = 'history-grid';
+    div.innerHTML = `<input type="number" class="h-spin" placeholder="回転"><input type="number" class="h-ren" placeholder="連"><button class="btn-remove" onclick="this.parentElement.remove()">×</button>`;
+    container.appendChild(div);
+}
+
+function execute() {
+    const totalSpin = parseFloat(document.getElementById('totalSpin').value) || 0;
+    const currentDisp = parseFloat(document.getElementById('currentDisp').value) || 0;
+    const spins = document.querySelectorAll('.h-spin');
+    const rens = document.querySelectorAll('.h-ren');
+    
+    let hitCount = 0;
+    let totalAllHits = 0;
+    spins.forEach((s, i) => {
+        if(parseFloat(s.value) > 0) {
+            hitCount++;
+            totalAllHits += (parseFloat(rens[i].value) || 1);
+        }
+    });
+
+    const totalSTSpins = Math.max(0, (totalAllHits - hitCount) * 163);
+    const actualNormalSpin = Math.max(1, totalSpin - totalSTSpins);
+    const currentActualProb = actualNormalSpin / (hitCount || 1);
+
+    const baseTarget = currentActualProb > 319.7 ? 319.7 : currentActualProb;
+    let center = Math.round((currentDisp + baseTarget) / 2);
+    
+    if (center <= currentDisp) center = currentDisp + 60;
+    
+    const lower = center - 50;
+    const upper = center + 50;
+
+    // 表示反映
+    document.getElementById('result').style.display = 'block';
+    document.getElementById('outRange').innerText = `${lower} ～ ${upper}`;
+    
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
